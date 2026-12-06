@@ -1,13 +1,15 @@
-
 from langchain_core.prompts import ChatPromptTemplate
-from crsa_agent.state import RemediationResult
 from langchain_groq import ChatGroq
+
+from crsa_agent.state import RemediationResult
+
 llm = ChatGroq(model="qwen/qwen3.8-27b")
 
-prompt = ChatPromptTemplate.from_messages([
-    (
-        "system",
-        """
+prompt = ChatPromptTemplate.from_messages(
+    [
+        (
+            "system",
+            """
         You are an expert Code Remediation Agent.
 
         Your task is to provide actionable fixes for code quality
@@ -36,11 +38,11 @@ prompt = ChatPromptTemplate.from_messages([
         - Preserve the severity and line number of each original finding.
 
         Return the results using the requested structured schema.
-        """
-    ),
-    (
-        "human",
-        """
+        """,
+        ),
+        (
+            "human",
+            """
         Programming language:
         {language}
 
@@ -49,14 +51,12 @@ prompt = ChatPromptTemplate.from_messages([
 
         Unified findings:
         {findings}
-        """
-    ),
-])
-
-remediation_chain = (
-    prompt | llm.with_structured_output(RemediationResult)
+        """,
+        ),
+    ]
 )
 
+remediation_chain = prompt | llm.with_structured_output(RemediationResult)
 
 
 def main():

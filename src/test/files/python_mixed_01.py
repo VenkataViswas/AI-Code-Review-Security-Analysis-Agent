@@ -1,5 +1,6 @@
 """Mixed: SQL injection and weak error handling."""
 
+
 def search_products(cursor, term):
     try:
         sql = "SELECT * FROM products WHERE name LIKE '%" + term + "%'"

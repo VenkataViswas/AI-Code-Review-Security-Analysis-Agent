@@ -1,5 +1,6 @@
 """Clean example: small functions and explicit validation."""
 
+
 def calculate_discount(price: float, percentage: float) -> float:
     if price < 0:
         raise ValueError("price cannot be negative")

@@ -1,14 +1,16 @@
-
 from langchain_core.prompts import ChatPromptTemplate
-from crsa_agent.state import AgentResult
 from langchain_groq import ChatGroq
+
+from crsa_agent.state import AgentResult
+
 llm = ChatGroq(model="qwen/qwen3.8-27b")
 
 
-prompt = ChatPromptTemplate.from_messages([
-    (
-        "system",
-        """
+prompt = ChatPromptTemplate.from_messages(
+    [
+        (
+            "system",
+            """
 You are an expert Security Vulnerability Analysis Agent. Analyze
 source code for evidence-supported security vulnerabilities.
 
@@ -60,26 +62,27 @@ on the vulnerability category.
 - If no vulnerabilities are identified, return the schema's valid
   empty-findings representation.
 - Follow all constraints enforced by the structured-output validator.
-        """
-    ),
-    (
-        "human",
-        """
+        """,
+        ),
+        (
+            "human",
+            """
 Analyze the following source code for security vulnerabilities.
 
 Language: {language}
 
 Source code:
 {code}
-        """
-    ),
-])
+        """,
+        ),
+    ]
+)
 
 security_analysis_chain = prompt | llm.with_structured_output(AgentResult)
 
 
 def main():
-    sample_code = '''
+    sample_code = """
 import sqlite3
 
 API_KEY = "my_secret_api_key_123"
@@ -95,13 +98,15 @@ def get_user(user_id):
 
 def greet_user(username):
     return f"<h1>Welcome {username}</h1>"
-'''
+"""
 
     try:
-        result = security_analysis_chain.invoke({
-            "language": "python",
-            "code": sample_code,
-        })
+        result = security_analysis_chain.invoke(
+            {
+                "language": "python",
+                "code": sample_code,
+            }
+        )
 
         print("\n=== Security Analysis Results ===")
 

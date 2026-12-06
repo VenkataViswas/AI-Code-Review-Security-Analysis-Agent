@@ -1,4 +1,5 @@
 """Mixed: weak random token generation and duplicated validation."""
+
 import random
 
 

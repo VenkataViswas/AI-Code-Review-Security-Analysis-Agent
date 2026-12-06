@@ -1,11 +1,10 @@
 import streamlit as st
 
-from ui.components.styles import load_styles
 from ui.components.header import render_header
 from ui.components.input_panel import render_input_panel
 from ui.components.session import initialize_session_state
+from ui.components.styles import load_styles
 from ui.components.validation import validate_and_analyze
-
 
 load_styles()
 initialize_session_state()

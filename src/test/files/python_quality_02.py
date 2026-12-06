@@ -1,5 +1,6 @@
 """Code quality issue: overly long function with many responsibilities."""
 
+
 def process_order(order, customer, inventory, payment, emailer, logger):
     logger.info("Starting order")
     if not order:

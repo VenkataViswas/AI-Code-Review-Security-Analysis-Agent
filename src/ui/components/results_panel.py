@@ -1,34 +1,29 @@
-from io import BytesIO
+import difflib
+import html
+import textwrap
 from datetime import datetime
+from io import BytesIO
 from xml.sax.saxutils import escape
 
-import streamlit as st
+import matplotlib
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
+import streamlit as st
+import streamlit.components.v1 as components
 
 from ui.components.assistant import render_code_assistant
 from ui.components.styles import load_styles
 
-import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
-from reportlab.platypus import (
-    SimpleDocTemplate,
-    Paragraph,
-    Spacer,
-    Table,
-    TableStyle,
-    Preformatted,
-    Image as PDFImage,
-    KeepTogether,
-)
-
+from reportlab.platypus import Image as PDFImage
+from reportlab.platypus import (KeepTogether, Paragraph, Preformatted,
+                                SimpleDocTemplate, Spacer, Table, TableStyle)
 
 # =========================================================
 # CONSTANTS & PALETTES (PURPLE THEME)
@@ -79,6 +74,7 @@ SEVERITY_WEIGHTS = {
 # GRADE & STATUS HELPERS (PURPLE THEME)
 # =========================================================
 
+
 def calculate_grade(score, severity_breakdown):
     """Compute Letter Grade based on health score and critical vulnerability policy."""
     critical = safe_int(severity_breakdown.get("CRITICAL", 0))
@@ -86,18 +82,53 @@ def calculate_grade(score, severity_breakdown):
 
     if critical > 0:
         if score >= 50:
-            return "D", "grade-d", "Unsatisfactory", "Critical security vulnerability detected. PR is blocked."
-        return "F", "grade-f", "Critical Failure", "Multiple severe security defects detected. Unacceptable risk."
+            return (
+                "D",
+                "grade-d",
+                "Unsatisfactory",
+                "Critical security vulnerability detected. PR is blocked.",
+            )
+        return (
+            "F",
+            "grade-f",
+            "Critical Failure",
+            "Multiple severe security defects detected. Unacceptable risk.",
+        )
 
     if score >= 90 and high == 0:
-        return "A+", "grade-a", "Excellent", "Production ready. High security & architectural adherence."
+        return (
+            "A+",
+            "grade-a",
+            "Excellent",
+            "Production ready. High security & architectural adherence.",
+        )
     elif score >= 80:
-        return "B", "grade-b", "Good Posture", "Acceptable code quality with minor suggestions."
+        return (
+            "B",
+            "grade-b",
+            "Good Posture",
+            "Acceptable code quality with minor suggestions.",
+        )
     elif score >= 65:
-        return "C", "grade-c", "Moderate Risk", "Technical debt and code smells should be refactored."
+        return (
+            "C",
+            "grade-c",
+            "Moderate Risk",
+            "Technical debt and code smells should be refactored.",
+        )
     elif score >= 50:
-        return "D", "grade-d", "At Risk", "High severity issues require resolution before merge."
-    return "F", "grade-f", "Failing", "Unacceptable code health. Comprehensive remediation required."
+        return (
+            "D",
+            "grade-d",
+            "At Risk",
+            "High severity issues require resolution before merge.",
+        )
+    return (
+        "F",
+        "grade-f",
+        "Failing",
+        "Unacceptable code health. Comprehensive remediation required.",
+    )
 
 
 def render_status_badge(status_text):
@@ -130,6 +161,7 @@ def render_severity_pill(severity):
 # =========================================================
 # DATA HELPERS
 # =========================================================
+
 
 def to_dict(value):
     if value is None:
@@ -215,8 +247,7 @@ def get_severity_breakdown(summary, findings):
     }
     if any(field in breakdown for field in keys.values()):
         return {
-            severity: safe_int(breakdown.get(field))
-            for severity, field in keys.items()
+            severity: safe_int(breakdown.get(field)) for severity, field in keys.items()
         }
     counts = {severity: 0 for severity in keys}
     for finding in findings:
@@ -232,8 +263,9 @@ def get_total_findings(summary, findings):
 
 
 # =========================================================
-# CODE HEALTH CALCULATION 
+# CODE HEALTH CALCULATION
 # =========================================================
+
 
 def calculate_code_health(findings):
     code_quality_count = 0
@@ -246,9 +278,17 @@ def calculate_code_health(findings):
         severity = clean_text(finding.get("severity"), "").upper()
 
         category_text = f"{category} {finding_type}"
-        if "CODE" in category_text or "DESIGN" in category_text or "DOCUMENT" in category_text:
+        if (
+            "CODE" in category_text
+            or "DESIGN" in category_text
+            or "DOCUMENT" in category_text
+        ):
             code_quality_count += 1
-        elif "SECURITY" in category_text or "SECRET" in category_text or "INJECTION" in category_text:
+        elif (
+            "SECURITY" in category_text
+            or "SECRET" in category_text
+            or "INJECTION" in category_text
+        ):
             security_count += 1
         else:
             code_quality_count += 1
@@ -269,16 +309,19 @@ def calculate_code_health(findings):
 # FINDINGS DATAFRAME
 # =========================================================
 
+
 def build_findings_df(findings):
     rows = []
     for finding in findings:
-        rows.append({
-            "Severity": clean_text(finding.get("severity")).upper(),
-            "Category": clean_text(finding.get("category")),
-            "Issue": clean_text(finding.get("issue")),
-            "Line": clean_text(finding.get("line_number")),
-            "Description": clean_text(finding.get("description")),
-        })
+        rows.append(
+            {
+                "Severity": clean_text(finding.get("severity")).upper(),
+                "Category": clean_text(finding.get("category")),
+                "Issue": clean_text(finding.get("issue")),
+                "Line": clean_text(finding.get("line_number")),
+                "Description": clean_text(finding.get("description")),
+            }
+        )
 
     return pd.DataFrame(
         rows,
@@ -297,6 +340,7 @@ def style_severity_cell(val):
 # DASHBOARD CHARTS (PURPLE THEME)
 # =========================================================
 
+
 def render_health_gauge(score):
     if score >= 80:
         bar_color = "#16A34A"
@@ -312,10 +356,21 @@ def render_health_gauge(score):
         go.Indicator(
             mode="gauge+number",
             value=score,
-            number={"suffix": "/100", "font": {"size": 30, "weight": "bold", "color": "#1E1B4B"}},
-            title={"text": f"<b>Health Score</b><br><span style='font-size:12px; color:#6B7280;'>{status_label}</span>", "font": {"size": 14, "color": "#1E1B4B"}},
+            number={
+                "suffix": "/100",
+                "font": {"size": 30, "weight": "bold", "color": "#1E1B4B"},
+            },
+            title={
+                "text": f"<b>Health Score</b><br><span style='font-size:12px; color:#6B7280;'>{status_label}</span>",
+                "font": {"size": 14, "color": "#1E1B4B"},
+            },
             gauge={
-                "axis": {"range": [0, 100], "tickwidth": 1, "tickcolor": "#DDD6FE", "tickfont": {"color": "#6B7280", "size": 10}},
+                "axis": {
+                    "range": [0, 100],
+                    "tickwidth": 1,
+                    "tickcolor": "#DDD6FE",
+                    "tickfont": {"color": "#6B7280", "size": 10},
+                },
                 "bar": {"color": bar_color, "thickness": 0.8},
                 "bgcolor": "#F5F3FF",
                 "borderwidth": 0,
@@ -343,14 +398,16 @@ def render_dashboard_charts(severity_breakdown, findings_df):
 
     with chart_col1:
         with st.container(border=True):
-            sev_df = pd.DataFrame([
-                {
-                    "Severity": severity.title(),
-                    "Count": safe_int(severity_breakdown.get(severity, 0)),
-                    "SeverityKey": severity,
-                }
-                for severity in SEVERITY_ORDER
-            ])
+            sev_df = pd.DataFrame(
+                [
+                    {
+                        "Severity": severity.title(),
+                        "Count": safe_int(severity_breakdown.get(severity, 0)),
+                        "SeverityKey": severity,
+                    }
+                    for severity in SEVERITY_ORDER
+                ]
+            )
 
             fig_sev = px.bar(
                 sev_df,
@@ -371,7 +428,9 @@ def render_dashboard_charts(severity_breakdown, findings_df):
                 showlegend=False,
                 xaxis_title=None,
                 yaxis_title=None,
-                yaxis=dict(showgrid=True, gridcolor="#F5F3FF", tickfont=dict(color="#6B7280")),
+                yaxis=dict(
+                    showgrid=True, gridcolor="#F5F3FF", tickfont=dict(color="#6B7280")
+                ),
                 xaxis=dict(tickfont=dict(color="#1E1B4B", size=11)),
                 title_font=dict(size=14, color="#1E1B4B", family="Plus Jakarta Sans"),
                 paper_bgcolor="#FFFFFF",
@@ -384,11 +443,7 @@ def render_dashboard_charts(severity_breakdown, findings_df):
     with chart_col2:
         with st.container(border=True):
             if not findings_df.empty:
-                cat_counts = (
-                    findings_df["Category"]
-                    .value_counts()
-                    .reset_index()
-                )
+                cat_counts = findings_df["Category"].value_counts().reset_index()
                 cat_counts.columns = ["Category", "Count"]
 
                 fig_cat = px.pie(
@@ -397,7 +452,13 @@ def render_dashboard_charts(severity_breakdown, findings_df):
                     values="Count",
                     hole=0.55,
                     title="<b>Findings by Category</b>",
-                    color_discrete_sequence=["#7C3AED", "#0891B2", "#9333EA", "#D97706", "#16A34A"],
+                    color_discrete_sequence=[
+                        "#7C3AED",
+                        "#0891B2",
+                        "#9333EA",
+                        "#D97706",
+                        "#16A34A",
+                    ],
                 )
                 fig_cat.update_traces(
                     textposition="inside",
@@ -407,7 +468,9 @@ def render_dashboard_charts(severity_breakdown, findings_df):
                 )
                 fig_cat.update_layout(
                     showlegend=False,
-                    title_font=dict(size=14, color="#1E1B4B", family="Plus Jakarta Sans"),
+                    title_font=dict(
+                        size=14, color="#1E1B4B", family="Plus Jakarta Sans"
+                    ),
                     paper_bgcolor="#FFFFFF",
                     plot_bgcolor="#FFFFFF",
                     margin=dict(t=45, b=15, l=15, r=15),
@@ -439,8 +502,17 @@ def render_dashboard_charts(severity_breakdown, findings_df):
                 yaxis_title="Count",
                 title_font=dict(size=14, color="#1E1B4B", family="Plus Jakarta Sans"),
                 legend_title=None,
-                legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1, font=dict(color="#312E81")),
-                yaxis=dict(showgrid=True, gridcolor="#F5F3FF", tickfont=dict(color="#6B7280")),
+                legend=dict(
+                    orientation="h",
+                    yanchor="bottom",
+                    y=1.02,
+                    xanchor="right",
+                    x=1,
+                    font=dict(color="#312E81"),
+                ),
+                yaxis=dict(
+                    showgrid=True, gridcolor="#F5F3FF", tickfont=dict(color="#6B7280")
+                ),
                 xaxis=dict(tickfont=dict(color="#1E1B4B", size=11)),
                 paper_bgcolor="#FFFFFF",
                 plot_bgcolor="#FFFFFF",
@@ -450,17 +522,54 @@ def render_dashboard_charts(severity_breakdown, findings_df):
             st.plotly_chart(fig_stack, use_container_width=True, config=plot_config)
 
 
-
 # =========================================================
 # MULTI-DIMENSIONAL CODE HEALTH RADAR
 # =========================================================
 
 CODE_HEALTH_DIMENSIONS = {
-    "Security": ("security", "vulnerability", "injection", "secret", "authentication", "authorization"),
-    "Maintainability": ("maintainability", "maintainable", "readability", "readable", "code smell", "duplication", "documentation", "design"),
-    "Performance": ("performance", "optimization", "slow", "latency", "memory usage", "inefficient"),
-    "Complexity": ("complexity", "complex", "cyclomatic", "nested", "coupling", "cognitive"),
-    "Reliability": ("reliability", "reliable", "exception", "error handling", "failure", "robustness", "null pointer"),
+    "Security": (
+        "security",
+        "vulnerability",
+        "injection",
+        "secret",
+        "authentication",
+        "authorization",
+    ),
+    "Maintainability": (
+        "maintainability",
+        "maintainable",
+        "readability",
+        "readable",
+        "code smell",
+        "duplication",
+        "documentation",
+        "design",
+    ),
+    "Performance": (
+        "performance",
+        "optimization",
+        "slow",
+        "latency",
+        "memory usage",
+        "inefficient",
+    ),
+    "Complexity": (
+        "complexity",
+        "complex",
+        "cyclomatic",
+        "nested",
+        "coupling",
+        "cognitive",
+    ),
+    "Reliability": (
+        "reliability",
+        "reliable",
+        "exception",
+        "error handling",
+        "failure",
+        "robustness",
+        "null pointer",
+    ),
 }
 
 
@@ -536,16 +645,18 @@ def render_code_health_radar(analysis, findings):
     values = [scores[name] for name in dimensions]
 
     fig = go.Figure()
-    fig.add_trace(go.Scatterpolar(
-        r=values + [values[0]],
-        theta=dimensions + [dimensions[0]],
-        fill="toself",
-        fillcolor="rgba(124, 58, 237, 0.16)",
-        line=dict(color="#7C3AED", width=2.5),
-        marker=dict(size=6, color="#7C3AED"),
-        hovertemplate="%{theta}: %{r}/100<extra></extra>",
-        name="Code Health",
-    ))
+    fig.add_trace(
+        go.Scatterpolar(
+            r=values + [values[0]],
+            theta=dimensions + [dimensions[0]],
+            fill="toself",
+            fillcolor="rgba(124, 58, 237, 0.16)",
+            line=dict(color="#7C3AED", width=2.5),
+            marker=dict(size=6, color="#7C3AED"),
+            hovertemplate="%{theta}: %{r}/100<extra></extra>",
+            name="Code Health",
+        )
+    )
 
     fig.update_layout(
         height=315,
@@ -584,7 +695,9 @@ def render_code_health_radar(analysis, findings):
         st.markdown("**Dimension Scores**")
         for dimension in dimensions:
             score = scores[dimension]
-            score_color = "#16A34A" if score >= 80 else ("#D97706" if score >= 50 else "#DC2626")
+            score_color = (
+                "#16A34A" if score >= 80 else ("#D97706" if score >= 50 else "#DC2626")
+            )
             st.markdown(
                 f"""
                 <div style="display:flex; justify-content:space-between; align-items:center;
@@ -608,13 +721,11 @@ def render_code_health_radar(analysis, findings):
 # PDF REPORT EXPORT
 # =========================================================
 
+
 def create_pdf_charts(severity_breakdown, findings_df, analysis=None, findings=None):
     chart_images = []
 
-    counts = [
-        safe_int(severity_breakdown.get(item, 0))
-        for item in SEVERITY_ORDER
-    ]
+    counts = [safe_int(severity_breakdown.get(item, 0)) for item in SEVERITY_ORDER]
 
     fig, ax = plt.subplots(figsize=(7.2, 3.0))
 
@@ -642,7 +753,9 @@ def create_pdf_charts(severity_breakdown, findings_df, analysis=None, findings=N
 
     fig.tight_layout()
     severity_buffer = BytesIO()
-    fig.savefig(severity_buffer,format="png",dpi=300,bbox_inches="tight",pad_inches=0.15)
+    fig.savefig(
+        severity_buffer, format="png", dpi=300, bbox_inches="tight", pad_inches=0.15
+    )
 
     plt.close(fig)
     severity_buffer.seek(0)
@@ -663,7 +776,9 @@ def create_pdf_charts(severity_breakdown, findings_df, analysis=None, findings=N
         fig.tight_layout()
 
         category_buffer = BytesIO()
-        fig.savefig(category_buffer,format="png",dpi=300,bbox_inches="tight",pad_inches=0.15)
+        fig.savefig(
+            category_buffer, format="png", dpi=300, bbox_inches="tight", pad_inches=0.15
+        )
         plt.close(fig)
         category_buffer.seek(0)
         chart_images.append(category_buffer)
@@ -676,8 +791,10 @@ def create_pdf_charts(severity_breakdown, findings_df, analysis=None, findings=N
 
     radar_fig = plt.figure(figsize=(6.2, 3.8))
     radar_ax = radar_fig.add_subplot(111, polar=True)
-    angles = [index / float(len(dimensions)) * 2 * 3.141592653589793
-              for index in range(len(dimensions))]
+    angles = [
+        index / float(len(dimensions)) * 2 * 3.141592653589793
+        for index in range(len(dimensions))
+    ]
     closed_angles = angles + angles[:1]
     closed_values = radar_values + radar_values[:1]
 
@@ -697,7 +814,9 @@ def create_pdf_charts(severity_breakdown, findings_df, analysis=None, findings=N
     radar_ax.set_yticklabels(["20", "40", "60", "80", "100"], fontsize=6)
     radar_ax.grid(color="#DDD6FE", alpha=0.8)
     radar_ax.spines["polar"].set_color("#DDD6FE")
-    radar_fig.suptitle("Multi-Dimensional Code Health Radar", fontsize=11, fontweight="bold")
+    radar_fig.suptitle(
+        "Multi-Dimensional Code Health Radar", fontsize=11, fontweight="bold"
+    )
     radar_fig.tight_layout(pad=1.5)
 
     radar_buffer = BytesIO()
@@ -730,27 +849,33 @@ def generate_dashboard_pdf(data):
 
     styles = getSampleStyleSheet()
 
-    styles.add(ParagraphStyle(
-        name="SectionCustom",
-        parent=styles["Heading2"],
-        textColor=colors.HexColor("#7C3AED"),
-        spaceBefore=9,
-        spaceAfter=5,
-    ))
+    styles.add(
+        ParagraphStyle(
+            name="SectionCustom",
+            parent=styles["Heading2"],
+            textColor=colors.HexColor("#7C3AED"),
+            spaceBefore=9,
+            spaceAfter=5,
+        )
+    )
 
-    styles.add(ParagraphStyle(
-        name="SmallCustom",
-        parent=styles["BodyText"],
-        fontSize=7.5,
-        leading=10,
-    ))
+    styles.add(
+        ParagraphStyle(
+            name="SmallCustom",
+            parent=styles["BodyText"],
+            fontSize=7.5,
+            leading=10,
+        )
+    )
 
-    styles.add(ParagraphStyle(
-        name="CodeCustom",
-        parent=styles["Code"],
-        fontSize=6.5,
-        leading=8,
-    ))
+    styles.add(
+        ParagraphStyle(
+            name="CodeCustom",
+            parent=styles["Code"],
+            fontSize=6.5,
+            leading=8,
+        )
+    )
 
     summary = data["summary"]
     findings = data["findings"]
@@ -762,7 +887,9 @@ def generate_dashboard_pdf(data):
     grade, _, grade_label, _ = calculate_grade(code_health["total_score"], breakdown)
 
     story = [
-        Paragraph("CRSA-Agent — Code Review & Security Analysis Report", styles["Title"]),
+        Paragraph(
+            "CRSA-Agent — Code Review & Security Analysis Report", styles["Title"]
+        ),
         Paragraph(
             f"Generated: {datetime.now().strftime('%d %B %Y, %I:%M %p')} "
             f"| Target Language: {pdf_text(data['language'])}",
@@ -774,7 +901,12 @@ def generate_dashboard_pdf(data):
     # Health & Grade Table
     story.append(Paragraph("Security & Quality Posture", styles["SectionCustom"]))
     health_rows = [
-        ["Security Grade", "Health Score", "Code Quality Smells", "Security Vulnerabilities"],
+        [
+            "Security Grade",
+            "Health Score",
+            "Code Quality Smells",
+            "Security Vulnerabilities",
+        ],
         [
             f"Grade {grade} ({grade_label})",
             f'{code_health["total_score"]}/100',
@@ -784,17 +916,21 @@ def generate_dashboard_pdf(data):
     ]
 
     health_table = Table(health_rows, colWidths=[45 * mm, 40 * mm, 45 * mm, 45 * mm])
-    health_table.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#4C1D95")),
-        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-        ("BACKGROUND", (0, 1), (-1, 1), colors.HexColor("#FAF5FF")),
-        ("TEXTCOLOR", (0, 1), (-1, 1), colors.HexColor("#1E1B4B")),
-        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-        ("FONTSIZE", (0, 0), (-1, 0), 8),
-        ("FONTSIZE", (0, 1), (-1, 1), 10),
-        ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#DDD6FE")),
-        ("PADDING", (0, 0), (-1, -1), 6),
-    ]))
+    health_table.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#4C1D95")),
+                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                ("BACKGROUND", (0, 1), (-1, 1), colors.HexColor("#FAF5FF")),
+                ("TEXTCOLOR", (0, 1), (-1, 1), colors.HexColor("#1E1B4B")),
+                ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                ("FONTSIZE", (0, 0), (-1, 0), 8),
+                ("FONTSIZE", (0, 1), (-1, 1), 10),
+                ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#DDD6FE")),
+                ("PADDING", (0, 0), (-1, -1), 6),
+            ]
+        )
+    )
 
     story.extend([health_table, Spacer(1, 10)])
 
@@ -812,44 +948,65 @@ def generate_dashboard_pdf(data):
     ]
 
     kpi_table = Table(kpi_rows, colWidths=[28 * mm] * 6)
-    kpi_table.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#4C1D95")),
-        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-        ("BACKGROUND", (0, 1), (-1, 1), colors.HexColor("#FAF5FF")),
-        ("TEXTCOLOR", (0, 1), (-1, 1), colors.HexColor("#1E1B4B")),
-        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-        ("FONTSIZE", (0, 0), (-1, 0), 6.5),
-        ("FONTSIZE", (0, 1), (-1, 1), 10),
-        ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#DDD6FE")),
-        ("PADDING", (0, 0), (-1, -1), 5),
-    ]))
+    kpi_table.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#4C1D95")),
+                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                ("BACKGROUND", (0, 1), (-1, 1), colors.HexColor("#FAF5FF")),
+                ("TEXTCOLOR", (0, 1), (-1, 1), colors.HexColor("#1E1B4B")),
+                ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                ("FONTSIZE", (0, 0), (-1, 0), 6.5),
+                ("FONTSIZE", (0, 1), (-1, 1), 10),
+                ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#DDD6FE")),
+                ("PADDING", (0, 0), (-1, -1), 5),
+            ]
+        )
+    )
 
     story.extend([kpi_table, Spacer(1, 10)])
 
     # PR Overview
     story.append(Paragraph("Executive PR Review Overview", styles["SectionCustom"]))
-    story.append(Paragraph(f"<b>Executive Summary:</b> {pdf_text(summary.get('overview'))}", styles["BodyText"]))
-    story.append(Paragraph(f"<b>Merge Verdict:</b> {pdf_text(summary.get('merge_recommendation'))}", styles["BodyText"]))
-    story.append(Paragraph(f"<b>Review Decision:</b> {pdf_text(summary.get('review_status'))}", styles["BodyText"]))
+    story.append(
+        Paragraph(
+            f"<b>Executive Summary:</b> {pdf_text(summary.get('overview'))}",
+            styles["BodyText"],
+        )
+    )
+    story.append(
+        Paragraph(
+            f"<b>Merge Verdict:</b> {pdf_text(summary.get('merge_recommendation'))}",
+            styles["BodyText"],
+        )
+    )
+    story.append(
+        Paragraph(
+            f"<b>Review Decision:</b> {pdf_text(summary.get('review_status'))}",
+            styles["BodyText"],
+        )
+    )
 
     prioritized_fixes = get_list(summary.get("prioritized_fix_list"))
     if prioritized_fixes:
         story.append(Spacer(1, 5))
-        story.append(Paragraph("<b>Required Remediation Roadmap:</b>", styles["BodyText"]))
+        story.append(
+            Paragraph("<b>Required Remediation Roadmap:</b>", styles["BodyText"])
+        )
         for index, fix in enumerate(prioritized_fixes, 1):
             story.append(Paragraph(f"{index}. {pdf_text(fix)}", styles["SmallCustom"]))
 
     # Visual Analytics
     story.append(Paragraph("Visual Analytics", styles["SectionCustom"]))
     for chart_buffer in create_pdf_charts(
-        breakdown, findings_df, data.get('analysis'), findings
+        breakdown, findings_df, data.get("analysis"), findings
     ):
         chart_buffer.seek(0)
         chart = PDFImage(
-        chart_buffer,
-        width=170 * mm,
-        height=85 * mm,
-        kind="proportional",
+            chart_buffer,
+            width=170 * mm,
+            height=85 * mm,
+            kind="proportional",
         )
 
         chart.hAlign = "CENTER"
@@ -862,41 +1019,57 @@ def generate_dashboard_pdf(data):
     if findings:
         finding_rows = [["Category", "Issue", "Severity", "Line", "Description"]]
         for item in findings:
-            finding_rows.append([
-                Paragraph(pdf_text(item.get("category")), styles["SmallCustom"]),
-                Paragraph(pdf_text(item.get("issue")), styles["SmallCustom"]),
-                Paragraph(pdf_text(item.get("severity")), styles["SmallCustom"]),
-                Paragraph(pdf_text(item.get("line_number")), styles["SmallCustom"]),
-                Paragraph(pdf_text(item.get("description")), styles["SmallCustom"]),
-            ])
+            finding_rows.append(
+                [
+                    Paragraph(pdf_text(item.get("category")), styles["SmallCustom"]),
+                    Paragraph(pdf_text(item.get("issue")), styles["SmallCustom"]),
+                    Paragraph(pdf_text(item.get("severity")), styles["SmallCustom"]),
+                    Paragraph(pdf_text(item.get("line_number")), styles["SmallCustom"]),
+                    Paragraph(pdf_text(item.get("description")), styles["SmallCustom"]),
+                ]
+            )
 
         finding_table = Table(
             finding_rows,
             colWidths=[27 * mm, 34 * mm, 21 * mm, 13 * mm, 80 * mm],
             repeatRows=1,
         )
-        finding_table.setStyle(TableStyle([
-            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#4C1D95")),
-            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-            ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#DDD6FE")),
-            ("VALIGN", (0, 0), (-1, -1), "TOP"),
-            ("PADDING", (0, 0), (-1, -1), 4),
-        ]))
+        finding_table.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#4C1D95")),
+                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                    ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#DDD6FE")),
+                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                    ("PADDING", (0, 0), (-1, -1), 4),
+                ]
+            )
+        )
         story.append(finding_table)
 
     # Remediation
-    story.append(Paragraph("Remediation Playbook & Suggested Patches", styles["SectionCustom"]))
+    story.append(
+        Paragraph("Remediation Playbook & Suggested Patches", styles["SectionCustom"])
+    )
     if remediations:
         for index, item in enumerate(remediations, 1):
             block = [
-                Paragraph(f"<b>{index}. {pdf_text(item.get('issue'))}</b>", styles["BodyText"]),
+                Paragraph(
+                    f"<b>{index}. {pdf_text(item.get('issue'))}</b>", styles["BodyText"]
+                ),
                 Paragraph(
                     f"<b>Severity:</b> {pdf_text(item.get('severity'))} | "
                     f"<b>Line:</b> {pdf_text(item.get('line_number'))}",
                     styles["SmallCustom"],
                 ),
-                Paragraph(f"<b>Fix Recommendation:</b> {pdf_text(item.get('fix_recommendation'))}", styles["BodyText"]),
-                Paragraph(f"<b>Best Practice:</b> {pdf_text(item.get('best_practice'))}", styles["BodyText"]),
+                Paragraph(
+                    f"<b>Fix Recommendation:</b> {pdf_text(item.get('fix_recommendation'))}",
+                    styles["BodyText"],
+                ),
+                Paragraph(
+                    f"<b>Best Practice:</b> {pdf_text(item.get('best_practice'))}",
+                    styles["BodyText"],
+                ),
             ]
 
             corrected_code = item.get("corrected_code")
@@ -915,12 +1088,15 @@ def generate_dashboard_pdf(data):
 # REARRANGED EXECUTIVE DASHBOARD (PURPLE LIGHT THEME)
 # =========================================================
 
+
 def render_results_panel(code="", language="python"):
     load_styles()
 
     analysis = st.session_state.get("analysis_result")
     if not analysis:
-        st.info("No active analysis session found. Please submit source code from the scanner panel.")
+        st.info(
+            "No active analysis session found. Please submit source code from the scanner panel."
+        )
         if st.button("⬅️ Return to Code Scanner", type="primary"):
             st.switch_page("pages/input_page.py")
         return
@@ -934,11 +1110,15 @@ def render_results_panel(code="", language="python"):
     code_health = calculate_code_health(findings)
 
     # Compute Grade
-    grade, grade_css, grade_title, grade_desc = calculate_grade(code_health["total_score"], severity)
+    grade, grade_css, grade_title, grade_desc = calculate_grade(
+        code_health["total_score"], severity
+    )
 
     review_status = clean_text(summary.get("review_status"), "REVIEW_PENDING")
     overview = clean_text(summary.get("overview"), "No overview available.")
-    merge_recommendation = clean_text(summary.get("merge_recommendation"), "No recommendation provided.")
+    merge_recommendation = clean_text(
+        summary.get("merge_recommendation"), "No recommendation provided."
+    )
     prioritized_fixes = get_list(summary.get("prioritized_fix_list"))
     findings_df = build_findings_df(findings)
 
@@ -977,7 +1157,11 @@ def render_results_panel(code="", language="python"):
     with action_col:
         btn_c1, btn_c2 = st.columns([1, 1.3])
         with btn_c1:
-            if st.button("⬅️ New Scan", use_container_width=True, help="Scan another code snippet"):
+            if st.button(
+                "⬅️ New Scan",
+                use_container_width=True,
+                help="Scan another code snippet",
+            ):
                 st.switch_page("pages/input_page.py")
         with btn_c2:
             pdf_bytes = generate_dashboard_pdf(export_data)
@@ -998,26 +1182,52 @@ def render_results_panel(code="", language="python"):
     scorecard_left, scorecard_right = st.columns([1.5, 1.5])
 
     with scorecard_left:
-        st.markdown(
+        # Render the grade card in an isolated HTML component. This avoids
+        # Streamlit Markdown interpreting the HTML/CSS as a code block.
+        grade_colors = {
+            "grade-a": ("#DCFCE7", "#166534", "#22C55E"),
+            "grade-b": ("#DBEAFE", "#1D4ED8", "#3B82F6"),
+            "grade-c": ("#FEF3C7", "#92400E", "#F59E0B"),
+            "grade-d": ("#FFEDD5", "#C2410C", "#F97316"),
+            "grade-f": ("#FEE2E2", "#B91C1C", "#EF4444"),
+        }
+        badge_bg, badge_fg, accent = grade_colors.get(
+            grade_css, ("#F3F4F6", "#374151", "#9CA3AF")
+        )
+
+        components.html(
             f"""
-            <div class="grade-card">
-                <div class="grade-badge-circle {grade_css}">
-                    {grade}
-                </div>
-                <div>
-                    <div style="font-size: 0.76rem; font-weight: 700; color: #6b7280; text-transform: uppercase; letter-spacing: 0.05em;">
-                        Security & Quality Posture
-                    </div>
-                    <div style="font-size: 1.3rem; font-weight: 800; color: #1e1b4b; margin: 3px 0;">
-                        Grade {grade} — {grade_title}
-                    </div>
-                    <div style="font-size: 0.84rem; color: #4b5563; line-height: 1.4;">
-                        {grade_desc}
-                    </div>
+            <div style="
+                display:flex; align-items:center; gap:16px;
+                min-height:112px; padding:18px 20px;
+                box-sizing:border-box; border:1px solid #E5E7EB;
+                border-left:5px solid {accent}; border-radius:12px;
+                background:#FFFFFF; font-family:Arial,sans-serif;
+            ">
+                <div style="
+                    width:58px; height:58px; flex:0 0 58px;
+                    display:flex; align-items:center; justify-content:center;
+                    border-radius:50%; background:{badge_bg};
+                    color:{badge_fg}; font-size:23px; font-weight:800;
+                ">{html.escape(str(grade))}</div>
+                <div style="min-width:0;">
+                    <div style="
+                        margin-bottom:5px; color:#6B7280;
+                        font-size:11px; font-weight:700;
+                        letter-spacing:.06em; text-transform:uppercase;
+                    ">Security &amp; Quality Posture</div>
+                    <div style="
+                        margin-bottom:5px; color:#1E1B4B;
+                        font-size:20px; font-weight:800;
+                    ">Grade {html.escape(str(grade))} — {html.escape(str(grade_title))}</div>
+                    <div style="
+                        color:#4B5563; font-size:13px; line-height:1.4;
+                    ">{html.escape(str(grade_desc))}</div>
                 </div>
             </div>
             """,
-            unsafe_allow_html=True,
+            height=130,
+            scrolling=False,
         )
 
     with scorecard_right:
@@ -1051,7 +1261,11 @@ def render_results_panel(code="", language="python"):
     k1, k2, k3, k4, k5, k6 = st.columns(6)
 
     health_score_val = code_health["total_score"]
-    health_accent = "#16A34A" if health_score_val >= 80 else ("#D97706" if health_score_val >= 50 else "#DC2626")
+    health_accent = (
+        "#16A34A"
+        if health_score_val >= 80
+        else ("#D97706" if health_score_val >= 50 else "#DC2626")
+    )
 
     with k1:
         st.markdown(
@@ -1131,13 +1345,15 @@ def render_results_panel(code="", language="python"):
     # -----------------------------------------------------
     # 4. WORKSPACE TABS (PURPLE THEME)
     # -----------------------------------------------------
-    tab_overview, tab_findings, tab_remediation, tab_code, tab_chat = st.tabs([
-        "📊 Executive Overview & Analytics",
-        f"🔍 Findings Table ({total_findings})",
-        f"🛠️ Remediation Playbook ({len(remediations)} Patches)",
-        "📄 Analyzed Source",
-        "💬 AI Code Assistant",
-    ])
+    tab_overview, tab_findings, tab_remediation, tab_code, tab_chat = st.tabs(
+        [
+            "📊 Executive Overview & Analytics",
+            f"🔍 Findings Table ({total_findings})",
+            f"🛠️ Remediation Playbook ({len(remediations)} Patches)",
+            "📄 Analyzed Source",
+            "💬 AI Code Assistant",
+        ]
+    )
 
     # =====================================================
     # TAB 1: EXECUTIVE OVERVIEW & VISUAL ANALYTICS
@@ -1199,7 +1415,6 @@ def render_results_panel(code="", language="python"):
                     unsafe_allow_html=True,
                 )
 
-            
         st.markdown('<div class="purple-divider"></div>', unsafe_allow_html=True)
         st.markdown("### 📈 Visual Vulnerability & Quality Distribution")
         render_dashboard_charts(severity, findings_df)
@@ -1214,15 +1429,21 @@ def render_results_panel(code="", language="python"):
     # =====================================================
     with tab_findings:
         st.markdown("### 🔍 Diagnostic Review Findings")
-        st.caption("Complete inventory of code quality defects, anti-patterns, and OWASP security vulnerabilities:")
+        st.caption(
+            "Complete inventory of code quality defects, anti-patterns, and OWASP security vulnerabilities:"
+        )
 
         if findings_df.empty:
-            st.success("🎉 Zero issues detected! Your code passed all quality, security, and architectural checks.")
+            st.success(
+                "🎉 Zero issues detected! Your code passed all quality, security, and architectural checks."
+            )
         else:
             f_col1, f_col2, f_col3 = st.columns([1.2, 1.2, 1.6])
 
             with f_col1:
-                severity_options = [s for s in SEVERITY_ORDER if s in findings_df["Severity"].unique()] or findings_df["Severity"].dropna().unique().tolist()
+                severity_options = [
+                    s for s in SEVERITY_ORDER if s in findings_df["Severity"].unique()
+                ] or findings_df["Severity"].dropna().unique().tolist()
                 selected_severities = st.multiselect(
                     "Severity Filter",
                     options=findings_df["Severity"].dropna().unique().tolist(),
@@ -1259,11 +1480,11 @@ def render_results_panel(code="", language="python"):
                     )
                 ]
 
-            st.caption(f"Displaying **{len(filtered_df)}** of **{len(findings_df)}** detected issues.")
-
-            styled_df = filtered_df.style.map(
-                style_severity_cell, subset=["Severity"]
+            st.caption(
+                f"Displaying **{len(filtered_df)}** of **{len(findings_df)}** detected issues."
             )
+
+            styled_df = filtered_df.style.map(style_severity_cell, subset=["Severity"])
 
             st.dataframe(
                 styled_df,
@@ -1272,9 +1493,13 @@ def render_results_panel(code="", language="python"):
                 column_config={
                     "Severity": st.column_config.TextColumn("Severity", width="small"),
                     "Category": st.column_config.TextColumn("Category", width="medium"),
-                    "Issue": st.column_config.TextColumn("Defect / Vulnerability", width="medium"),
+                    "Issue": st.column_config.TextColumn(
+                        "Defect / Vulnerability", width="medium"
+                    ),
                     "Line": st.column_config.TextColumn("Line", width="small"),
-                    "Description": st.column_config.TextColumn("Diagnostic Description", width="large"),
+                    "Description": st.column_config.TextColumn(
+                        "Diagnostic Description", width="large"
+                    ),
                 },
             )
 
@@ -1283,7 +1508,9 @@ def render_results_panel(code="", language="python"):
     # =====================================================
     with tab_remediation:
         st.markdown("### 🛠️ Automated Remediation Playbook")
-        st.caption("AI-generated fix recommendations, industry best practices, and verified corrected code patches:")
+        st.caption(
+            "AI-generated fix recommendations, industry best practices, and verified corrected code patches:"
+        )
 
         if remediations:
             for index, item in enumerate(remediations, 1):
@@ -1306,7 +1533,9 @@ def render_results_panel(code="", language="python"):
 
                     corrected_code = item.get("corrected_code")
                     if corrected_code:
-                        st.markdown("**✨ Verified Corrected Patch (Remediation Diff)**")
+                        st.markdown(
+                            "**✨ Verified Corrected Patch (Remediation Diff)**"
+                        )
                         st.code(str(corrected_code), language=str(language).lower())
         else:
             st.info("No specific remediation patches were generated for this run.")
@@ -1314,11 +1543,137 @@ def render_results_panel(code="", language="python"):
     # =====================================================
     # TAB 4: ANALYZED SOURCE CODE
     # =====================================================
+
     with tab_code:
-        st.markdown("### 📄 Submitted Source Code Under Audit")
+        st.markdown("### 📄 Source Code Comparison")
+
         if code:
-            st.caption(f"Language: **{str(language).upper()}** • Total Lines: **{len(code.splitlines())}**")
-            st.code(code, language=str(language).lower(), line_numbers=True)
+            st.caption(
+                f"Language: **{str(language).upper()}** • "
+                f"Total Lines: **{len(code.splitlines())}**"
+            )
+
+            original_code = str(code)
+            # Remediation patches may be emitted per finding; use the latest
+            # non-empty complete corrected_code returned by the remediation agent.
+            corrected_versions = [
+                str(item.get("corrected_code"))
+                for item in (remediations or [])
+                if item.get("corrected_code")
+            ]
+            fixed_code = corrected_versions[-1] if corrected_versions else original_code
+
+            # Use compact, independent panes instead of HtmlDiff's aligned
+            # table, which creates large blank rows for inserted documentation.
+            original_lines = original_code.splitlines() or [""]
+            fixed_lines = fixed_code.splitlines() or [""]
+
+            matcher = difflib.SequenceMatcher(
+                None, original_lines, fixed_lines, autojunk=False
+            )
+            removed_lines = set()
+            added_lines = set()
+
+            for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+                if tag in ("replace", "delete"):
+                    removed_lines.update(range(i1, i2))
+                if tag in ("replace", "insert"):
+                    added_lines.update(range(j1, j2))
+
+            def render_code_pane(lines, changed_lines, change_class):
+                rendered = []
+                for line_number, line in enumerate(lines, 1):
+                    css_class = (
+                        f"code-line {change_class}"
+                        if line_number - 1 in changed_lines
+                        else "code-line"
+                    )
+                    safe_line = html.escape(line) if line else "&nbsp;"
+                    rendered.append(
+                        f'<div class="{css_class}">'
+                        f'<span class="line-number">{line_number}</span>'
+                        f"<code>{safe_line}</code></div>"
+                    )
+                return "".join(rendered)
+
+            original_html = render_code_pane(original_lines, removed_lines, "removed")
+            fixed_html = render_code_pane(fixed_lines, added_lines, "added")
+
+            components.html(
+                f"""
+                <style>
+                    * {{ box-sizing: border-box; }}
+                    body {{
+                        margin: 0;
+                        padding: 0;
+                        background: #0d1117;
+                        color: #e6edf3;
+                        font-family: Consolas, "Courier New", monospace;
+                    }}
+                    .comparison {{
+                        display: grid;
+                        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+                        gap: 8px;
+                        width: 100%;
+                        align-items: start;
+                    }}
+                    .pane {{
+                        min-width: 0;
+                        overflow-x: auto;
+                        background: #0d1117;
+                        border: 1px solid #30363d;
+                    }}
+                    .pane-title {{
+                        padding: 7px 10px;
+                        text-align: center;
+                        font-weight: 700;
+                        font-size: 12px;
+                        line-height: 1.2;
+                        color: #c9d1d9;
+                        background: #161b22;
+                        border-bottom: 1px solid #30363d;
+                    }}
+                    .code-line {{
+                        display: flex;
+                        align-items: flex-start;
+                        min-height: 20px;
+                        padding: 1px 6px;
+                        font-size: 12px;
+                        line-height: 1.3;
+                        white-space: pre;
+                        border-bottom: 1px solid #21262d;
+                    }}
+                    .line-number {{
+                        flex: 0 0 30px;
+                        padding-right: 8px;
+                        color: #8b949e;
+                        text-align: right;
+                        user-select: none;
+                    }}
+                    .code-line code {{
+                        color: #e6edf3;
+                        font: inherit;
+                    }}
+                    .removed {{ background: #4a1f24; }}
+                    .removed code {{ color: #ffb4b4; }}
+                    .added {{ background: #123524; }}
+                    .added code {{ color: #aff5b4; }}
+                </style>
+                <div class="comparison">
+                    <section class="pane">
+                        <div class="pane-title">Original Code</div>
+                        {original_html}
+                    </section>
+                    <section class="pane">
+                        <div class="pane-title">Remediated Code</div>
+                        {fixed_html}
+                    </section>
+                </div>
+                """,
+                height=650,
+                scrolling=True,
+            )
+
         else:
             st.info("No source code snippet was attached to this session.")
 

@@ -22,9 +22,11 @@ result_page = st.Page(
     url_path="result",
 )
 
-pg = st.navigation({
-    "Multi-Agent Platform": [input_page, result_page],
-})
+pg = st.navigation(
+    {
+        "Multi-Agent Platform": [input_page, result_page],
+    }
+)
 
 # Sidebar branding & system health panel (Purple Theme)
 with st.sidebar:
@@ -49,7 +51,6 @@ with st.sidebar:
         """,
         unsafe_allow_html=True,
     )
-
 
     st.divider()
 

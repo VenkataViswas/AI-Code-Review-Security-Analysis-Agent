@@ -117,9 +117,7 @@ def render_finding(finding, index, language):
         }
 
         extra_fields = {
-            key: value
-            for key, value in finding.items()
-            if key not in known_fields
+            key: value for key, value in finding.items() if key not in known_fields
         }
 
         if extra_fields:

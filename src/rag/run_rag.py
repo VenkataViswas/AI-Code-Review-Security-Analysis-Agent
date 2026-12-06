@@ -1,20 +1,14 @@
-
 import os
 
 from dotenv import load_dotenv
+from langchain_core.output_parsers import StrOutputParser
+from langchain_core.prompts import ChatPromptTemplate
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_pinecone import PineconeVectorStore
-from langchain_core.prompts import ChatPromptTemplate
-from langchain_core.output_parsers import StrOutputParser
 
-from log.logger import (
-    log_info,
-    log_success,
-    log_error,
-    log_warning,
-    log_header,
-)
+from log.logger import (log_error, log_header, log_info, log_success,
+                        log_warning)
 
 load_dotenv()
 
@@ -61,6 +55,7 @@ def get_vector_store() -> PineconeVectorStore:
 
 # 2. Initialize Gemini
 
+
 def get_llm() -> ChatGoogleGenerativeAI:
     """Initialize the Gemini language model."""
 
@@ -83,6 +78,7 @@ def get_llm() -> ChatGoogleGenerativeAI:
 # 3. Create RAG Chain
 from langchain_core.runnables import RunnablePassthrough
 
+
 def create_rag_chain():
     """Build the retrieval-augmented generation chain."""
 
@@ -94,8 +90,7 @@ def create_rag_chain():
         search_kwargs={"k": TOP_K},
     )
 
-    prompt = ChatPromptTemplate.from_template(
-        """
+    prompt = ChatPromptTemplate.from_template("""
 You are an AI code review and security analysis assistant.
 
 Answer the user's question using the retrieved context.
@@ -114,8 +109,7 @@ User question:
 {question}
 
 Answer:
-"""
-    )
+""")
 
     def format_documents(documents):
         """Format retrieved chunks and include their source paths."""
@@ -125,9 +119,7 @@ Answer:
         formatted = []
         for document in documents:
             source = document.metadata.get("source", "Unknown source")
-            formatted.append(
-                f"Source: {source}\nContent:\n{document.page_content}"
-            )
+            formatted.append(f"Source: {source}\nContent:\n{document.page_content}")
 
         return "\n\n---\n\n".join(formatted)
 
@@ -146,7 +138,9 @@ Answer:
 
     return rag_chain, retriever
 
+
 # 4. Ask Questions
+
 
 def ask_question(question: str, rag_chain, retriever) -> str:
     """Retrieve relevant documents and generate an answer."""
@@ -180,7 +174,7 @@ def ask_question(question: str, rag_chain, retriever) -> str:
 
     except Exception as exc:
         log_error(f"Failed to process question: {exc}")
-        raise   
+        raise
 
 
 def main():

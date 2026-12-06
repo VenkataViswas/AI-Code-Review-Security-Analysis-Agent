@@ -1,13 +1,12 @@
-
 from enum import Enum
 
-from pydantic import BaseModel, Field
 from langgraph.graph import MessagesState
-
+from pydantic import BaseModel, Field
 
 # ==================================================
 # ENUMS
 # ==================================================
+
 
 class Severity(str, Enum):
     INFORMATIONAL = "INFORMATIONAL"
@@ -27,6 +26,7 @@ class PRReviewStatus(str, Enum):
 # FINDING MODELS
 # ==================================================
 
+
 class Finding(BaseModel):
     category: str = Field(
         description=(
@@ -37,17 +37,14 @@ class Finding(BaseModel):
         )
     )
 
-    issue: str = Field(
-        description="Short title describing the detected issue."
-    )
+    issue: str = Field(description="Short title describing the detected issue.")
 
     severity: Severity = Field(
         description="Severity: INFORMATIONAL, LOW, MEDIUM, HIGH, or CRITICAL."
     )
 
     line_number: int | None = Field(
-        default=None,
-        description="Affected source line, if identifiable."
+        default=None, description="Affected source line, if identifiable."
     )
 
     description: str = Field(
@@ -57,8 +54,7 @@ class Finding(BaseModel):
 
 class AgentResult(BaseModel):
     findings: list[Finding] = Field(
-        default_factory=list,
-        description="Findings identified by an analysis agent."
+        default_factory=list, description="Findings identified by an analysis agent."
     )
 
 
@@ -66,18 +62,14 @@ class AgentResult(BaseModel):
 # REMEDIATION MODELS
 # ==================================================
 
-class RemediationItem(BaseModel):
-    issue: str = Field(
-        description="Issue being remediated."
-    )
 
-    severity: Severity = Field(
-        description="Severity of the original finding."
-    )
+class RemediationItem(BaseModel):
+    issue: str = Field(description="Issue being remediated.")
+
+    severity: Severity = Field(description="Severity of the original finding.")
 
     line_number: int | None = Field(
-        default=None,
-        description="Original affected source line, if known."
+        default=None, description="Original affected source line, if known."
     )
 
     fix_recommendation: str = Field(
@@ -96,7 +88,7 @@ class RemediationItem(BaseModel):
 class RemediationResult(BaseModel):
     remediations: list[RemediationItem] = Field(
         default_factory=list,
-        description="Remediation guidance for the supplied findings."
+        description="Remediation guidance for the supplied findings.",
     )
 
 
@@ -104,35 +96,26 @@ class RemediationResult(BaseModel):
 # PR SUMMARY MODELS
 # ==================================================
 
+
 class SeverityBreakdown(BaseModel):
     informational: int = Field(
-        default=0,
-        ge=0,
-        description="Total number of informational-level findings."
+        default=0, ge=0, description="Total number of informational-level findings."
     )
 
     low: int = Field(
-        default=0,
-        ge=0,
-        description="Total number of low-severity findings."
+        default=0, ge=0, description="Total number of low-severity findings."
     )
 
     medium: int = Field(
-        default=0,
-        ge=0,
-        description="Total number of medium-severity findings."
+        default=0, ge=0, description="Total number of medium-severity findings."
     )
 
     high: int = Field(
-        default=0,
-        ge=0,
-        description="Total number of high-severity findings."
+        default=0, ge=0, description="Total number of high-severity findings."
     )
 
     critical: int = Field(
-        default=0,
-        ge=0,
-        description="Total number of critical-severity findings."
+        default=0, ge=0, description="Total number of critical-severity findings."
     )
 
 
@@ -158,7 +141,7 @@ class PRSummary(BaseModel):
         description=(
             "Total number of unique findings identified by the Code Analysis "
             "and Security Analysis Agents, without double-counting duplicates."
-        )
+        ),
     )
 
     severity_breakdown: SeverityBreakdown = Field(
@@ -166,7 +149,7 @@ class PRSummary(BaseModel):
         description=(
             "Count of unique findings grouped into informational, low, "
             "medium, high, and critical severity levels."
-        )
+        ),
     )
 
     prioritized_fix_list: list[str] = Field(
@@ -175,7 +158,7 @@ class PRSummary(BaseModel):
             "Ordered list of recommended fixes. Prioritize critical and "
             "high-severity security vulnerabilities, followed by medium- "
             "and low-severity issues and code quality improvements."
-        )
+        ),
     )
 
     merge_recommendation: str = Field(
@@ -188,14 +171,13 @@ class PRSummary(BaseModel):
 
 
 class PRSummaryResult(BaseModel):
-    summary: PRSummary = Field(
-        description="Consolidated pull request review summary."
-    )
+    summary: PRSummary = Field(description="Consolidated pull request review summary.")
 
 
 # ==================================================
 # LANGGRAPH STATE
 # ==================================================
+
 
 class MessageState(MessagesState):
     code: str
@@ -214,5 +196,5 @@ class MessageState(MessagesState):
             "Consolidated PR summary returned by the PR Summary Agent, "
             "including overview, review status, finding counts, "
             "prioritized fixes, and merge recommendation."
-        )
+        ),
     )

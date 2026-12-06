@@ -32,7 +32,9 @@ def analyze_python_syntax(code: str):
 
         # Tailored suggestion
         if "expected ':'" in msg:
-            suggestion = f"Add a colon ':' at the end of the statement on line {line_no}."
+            suggestion = (
+                f"Add a colon ':' at the end of the statement on line {line_no}."
+            )
         elif "unclosed" in msg or "parenthesis" in msg:
             suggestion = f"Check for an unclosed parenthesis ')' or bracket on or before line {line_no}."
         elif "indent" in msg:
@@ -80,7 +82,7 @@ def analyze_java_syntax(code: str):
     match = re.search(
         r"\bpublic\s+(?:(?:abstract|final|sealed|non-sealed)\s+)*"
         r"(?:class|interface|enum|record)\s+(\w+)",
-        code
+        code,
     )
 
     class_name = match.group(1) if match else "Main"
@@ -94,7 +96,7 @@ def analyze_java_syntax(code: str):
                 [javac, "-Xlint:all", "-d", tmp, str(file_path)],
                 capture_output=True,
                 text=True,
-                timeout=20
+                timeout=20,
             )
 
             output = (proc.stderr or proc.stdout).strip()
@@ -108,20 +110,13 @@ def analyze_java_syntax(code: str):
                 return True, None
 
             # Parse actual compiler diagnostic
-            error_match = re.search(
-                r"\.java:(\d+):\s*error:\s*(.+)",
-                output
-            )
+            error_match = re.search(r"\.java:(\d+):\s*error:\s*(.+)", output)
 
             if error_match:
                 line_no = int(error_match.group(1))
                 error_message = error_match.group(2).strip()
 
-                code_line = (
-                    lines[line_no - 1]
-                    if 1 <= line_no <= len(lines)
-                    else ""
-                )
+                code_line = lines[line_no - 1] if 1 <= line_no <= len(lines) else ""
 
                 return False, {
                     "language": "Java",
@@ -146,6 +141,7 @@ def analyze_java_syntax(code: str):
         except Exception:
             # Compiler execution failure should not create false syntax errors
             return True, None
+
 
 def validate_code(code: str, language: str):
     """Validate source code with high-precision syntax checking."""
@@ -196,7 +192,9 @@ def validate_and_analyze(code, language):
     st.session_state.pop("syntax_error", None)
 
     try:
-        with st.spinner("🤖 Orchestrating Multi-Agent Pipeline: Code Analysis + OWASP Security Scan..."):
+        with st.spinner(
+            "🤖 Orchestrating Multi-Agent Pipeline: Code Analysis + OWASP Security Scan..."
+        ):
             analysis = invoke_analysis_graph(code, language)
 
             if analysis is None:

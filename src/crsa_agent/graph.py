@@ -1,12 +1,11 @@
-
-from langgraph.graph import StateGraph, START, END
+from langgraph.graph import END, START, StateGraph
 from langgraph.types import RetryPolicy
 
-from crsa_agent.state import MessageState
 from crsa_agent.agent.code_analysis.node import code_analysis_node
-from crsa_agent.agent.security_analysis.node import security_analysis_node
-from crsa_agent.agent.remediation.node import remediation_node
 from crsa_agent.agent.pr_summary.node import pr_summary_node
+from crsa_agent.agent.remediation.node import remediation_node
+from crsa_agent.agent.security_analysis.node import security_analysis_node
+from crsa_agent.state import MessageState
 
 builder = StateGraph(MessageState)
 
@@ -14,29 +13,13 @@ builder = StateGraph(MessageState)
 retry_policy = RetryPolicy(max_attempts=10)
 
 # Register agent nodes with retry policy
-builder.add_node(
-    "code_analysis",
-    code_analysis_node,
-    retry_policy=retry_policy
-)
+builder.add_node("code_analysis", code_analysis_node, retry_policy=retry_policy)
 
-builder.add_node(
-    "security_analysis",
-    security_analysis_node,
-    retry_policy=retry_policy
-)
+builder.add_node("security_analysis", security_analysis_node, retry_policy=retry_policy)
 
-builder.add_node(
-    "remediation",
-    remediation_node,
-    retry_policy=retry_policy
-)
+builder.add_node("remediation", remediation_node, retry_policy=retry_policy)
 
-builder.add_node(
-    "pr_summary",
-    pr_summary_node,
-    retry_policy=retry_policy
-)
+builder.add_node("pr_summary", pr_summary_node, retry_policy=retry_policy)
 
 # Merge and sort findings by severity
 builder.add_node(
@@ -49,7 +32,7 @@ builder.add_node(
                 "HIGH": 1,
                 "MEDIUM": 2,
                 "LOW": 3,
-                "INFORMATIONAL": 4
+                "INFORMATIONAL": 4,
             }.get(item["severity"], 5),
         )
     },
@@ -72,11 +55,9 @@ builder.add_edge("pr_summary", END)
 graph = builder.compile()
 
 if __name__ == "__main__":
-    graph.get_graph().draw_mermaid_png(
-        output_file_path="graph.png"
-    )
+    graph.get_graph().draw_mermaid_png(output_file_path="graph.png")
 
-    sample_code = '''
+    sample_code = """
     import sqlite3
 
     API_KEY = "sk_test_123456789"
@@ -88,7 +69,7 @@ if __name__ == "__main__":
         cursor.execute(query)
         result = cursor.fetchall()
         return result
-    '''
+    """
 
     initial_state = {
         "code": sample_code,

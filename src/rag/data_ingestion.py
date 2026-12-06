@@ -1,22 +1,16 @@
-
-import os
 import hashlib
+import os
 from pathlib import Path
 
 from dotenv import load_dotenv
+from langchain_community.document_loaders import TextLoader
 from langchain_core.documents import Document
-from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_pinecone import PineconeVectorStore
-from langchain_community.document_loaders import TextLoader
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 
-from log.logger import (
-    log_info,
-    log_success,
-    log_error,
-    log_warning,
-    log_header,
-)
+from log.logger import (log_error, log_header, log_info, log_success,
+                        log_warning)
 
 load_dotenv()
 
@@ -82,6 +76,7 @@ def load_documents() -> list[Document]:
 
 # 2. Spliting Documents into Chunks
 
+
 def chunk_documents(
     documents: list[Document],
 ) -> list[Document]:
@@ -110,12 +105,8 @@ def chunk_documents(
 
     chunks = text_splitter.split_documents(documents)
 
-    # Remove empty chunks 
-    valid_chunks = [
-        chunk
-        for chunk in chunks
-        if chunk.page_content.strip()
-    ]
+    # Remove empty chunks
+    valid_chunks = [chunk for chunk in chunks if chunk.page_content.strip()]
 
     log_info(f"Chunk size: {CHUNK_SIZE} characters")
     log_info(f"Chunk overlap: {CHUNK_OVERLAP} characters")
@@ -125,6 +116,7 @@ def chunk_documents(
 
 
 # 3. Initialize Embedding Model
+
 
 def get_embeddings() -> HuggingFaceEmbeddings:
     """Initialize the local Hugging Face embedding model."""
@@ -171,20 +163,15 @@ def add_to_vector_db(
         embedding=embeddings,
     )
 
-
     ids = []
 
     for chunk in chunks:
         source = chunk.metadata.get("source", "unknown")
         start_index = chunk.metadata.get("start_index", 0)
 
-        unique_content = (
-            f"{source}:{start_index}:{chunk.page_content}"
-        )
+        unique_content = f"{source}:{start_index}:{chunk.page_content}"
 
-        chunk_id = hashlib.sha256(
-            unique_content.encode("utf-8")
-        ).hexdigest()
+        chunk_id = hashlib.sha256(unique_content.encode("utf-8")).hexdigest()
 
         ids.append(chunk_id)
 

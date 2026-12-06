@@ -1,24 +1,15 @@
-
 import os
 from functools import lru_cache
 
 from dotenv import load_dotenv
-
+from langchain_core.output_parsers import StrOutputParser
+from langchain_core.prompts import ChatPromptTemplate
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_pinecone import PineconeVectorStore
 
-from langchain_core.prompts import ChatPromptTemplate
-from langchain_core.output_parsers import StrOutputParser
-
-from log.logger import (
-    log_info,
-    log_success,
-    log_error,
-    log_warning,
-    log_header,
-)
-
+from log.logger import (log_error, log_header, log_info, log_success,
+                        log_warning)
 
 load_dotenv()
 
@@ -39,6 +30,7 @@ TOP_K = 4
 # ==================================================
 # 1. CONNECT TO EXISTING VECTOR STORE
 # ==================================================
+
 
 @lru_cache(maxsize=1)
 def get_retriever():
@@ -76,6 +68,7 @@ def get_retriever():
 # 2. INITIALIZE LLM
 # ==================================================
 
+
 @lru_cache(maxsize=1)
 def get_llm():
 
@@ -99,10 +92,11 @@ def get_llm():
 # 3. PROMPT TEMPLATE
 # ==================================================
 
-prompt = ChatPromptTemplate.from_messages([
-    (
-        "system",
-        """
+prompt = ChatPromptTemplate.from_messages(
+    [
+        (
+            "system",
+            """
 You are the Conversational Code Assistant (CCA)
 of an AI Code Review and Security Analysis Platform.
 
@@ -152,25 +146,27 @@ Retrieved Secure Coding Knowledge:
 
 {context}
 
-"""
-    ),
-    (
-        "human",
-        """
+""",
+        ),
+        (
+            "human",
+            """
 Developer Question:
 
 {question}
 
 Provide a clear, accurate and helpful answer
 in simple text.
-"""
-    ),
-])
+""",
+        ),
+    ]
+)
 
 
 # ==================================================
 # 4. FORMAT RETRIEVED DOCUMENTS
 # ==================================================
+
 
 def format_documents(documents: list) -> str:
 
@@ -181,22 +177,17 @@ def format_documents(documents: list) -> str:
 
     for index, document in enumerate(documents, start=1):
 
-        source = document.metadata.get(
-            "source",
-            "Unknown source"
-        )
+        source = document.metadata.get("source", "Unknown source")
 
         content = document.page_content
 
-        formatted_chunks.append(
-            f"""
+        formatted_chunks.append(f"""
 Chunk {index}
 Source: {source}
 
 Content:
 {content}
-"""
-        )
+""")
 
     return "\n\n---\n\n".join(formatted_chunks)
 
@@ -205,16 +196,13 @@ Content:
 # 5. CREATE ANSWER CHAIN
 # ==================================================
 
+
 @lru_cache(maxsize=1)
 def get_answer_chain():
 
     llm = get_llm()
 
-    answer_chain = (
-        prompt
-        | llm
-        | StrOutputParser()
-    )
+    answer_chain = prompt | llm | StrOutputParser()
 
     log_success("CCA Answer Chain created")
 
@@ -224,6 +212,7 @@ def get_answer_chain():
 # ==================================================
 # 6. CONVERSATIONAL CODE ASSISTANT
 # ==================================================
+
 
 def ask_cca(
     question: str,
@@ -263,19 +252,11 @@ def ask_cca(
 
         if documents:
 
-            log_success(
-                f"Retrieved {len(documents)} relevant chunks"
-            )
+            log_success(f"Retrieved {len(documents)} relevant chunks")
 
-            for index, document in enumerate(
-                documents,
-                start=1
-            ):
+            for index, document in enumerate(documents, start=1):
 
-                source = document.metadata.get(
-                    "source",
-                    "Unknown"
-                )
+                source = document.metadata.get("source", "Unknown")
 
                 log_info(f"Chunk {index}: {source}")
 
@@ -307,11 +288,13 @@ def ask_cca(
 
         answer_chain = get_answer_chain()
 
-        answer = answer_chain.invoke({
-            "context": context,
-            "review_context": review_context,
-            "question": question.strip(),
-        })
+        answer = answer_chain.invoke(
+            {
+                "context": context,
+                "review_context": review_context,
+                "question": question.strip(),
+            }
+        )
 
         log_success("CCA response generated successfully")
 
@@ -327,6 +310,7 @@ def ask_cca(
 # ==================================================
 # 7. MAIN - INDEPENDENT TESTING
 # ==================================================
+
 
 def main():
 

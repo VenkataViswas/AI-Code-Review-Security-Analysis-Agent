@@ -1,15 +1,16 @@
-
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_groq import ChatGroq
 
 from crsa_agent.state import PRSummaryResult
+
 llm = ChatGroq(model="qwen/qwen3.8-27b")
 
 
-prompt = ChatPromptTemplate.from_messages([
-    (
-        "system",
-        """
+prompt = ChatPromptTemplate.from_messages(
+    [
+        (
+            "system",
+            """
         You are an expert Pull Request (PR) Summary Agent
         responsible for compiling findings from multiple
         code analysis agents into a structured, human-readable
@@ -105,11 +106,11 @@ prompt = ChatPromptTemplate.from_messages([
            are consistent.
         10. Return the result strictly according to the
             supplied PRSummaryResult schema.
-        """
-    ),
-    (
-        "human",
-        """
+        """,
+        ),
+        (
+            "human",
+            """
         Unified Findings:
         {unified_findings}
 
@@ -118,9 +119,10 @@ prompt = ChatPromptTemplate.from_messages([
 
         Compile the above information into a comprehensive
         pull request review summary.
-        """
-    ),
-])
+        """,
+        ),
+    ]
+)
 
 
 pr_summary_chain = prompt | llm.with_structured_output(PRSummaryResult)
@@ -135,15 +137,15 @@ if __name__ == "__main__":
             "issue": "SQL Injection",
             "severity": "CRITICAL",
             "line_number": 15,
-            "description": "User input is directly concatenated into SQL queries."
+            "description": "User input is directly concatenated into SQL queries.",
         },
         {
             "category": "Code Smell",
             "issue": "Duplicate Code",
             "severity": "MEDIUM",
             "line_number": 25,
-            "description": "Similar logic is repeated across multiple functions."
-        }
+            "description": "Similar logic is repeated across multiple functions.",
+        },
     ]
 
     remediation_findings = [
@@ -153,15 +155,17 @@ if __name__ == "__main__":
             "line_number": 15,
             "fix_recommendation": "Use parameterized SQL queries.",
             "corrected_code": "cursor.execute('SELECT * FROM users WHERE id = ?', (user_id,))",
-            "best_practice": "Always separate SQL statements from user-supplied data."
+            "best_practice": "Always separate SQL statements from user-supplied data.",
         }
     ]
 
     try:
-        result = pr_summary_chain.invoke({
-            "unified_findings": unified_findings,
-            "remediation_findings": remediation_findings,
-        })
+        result = pr_summary_chain.invoke(
+            {
+                "unified_findings": unified_findings,
+                "remediation_findings": remediation_findings,
+            }
+        )
 
         print("\n=== PR Summary Results ===\n")
         print(result.model_dump_json(indent=4))

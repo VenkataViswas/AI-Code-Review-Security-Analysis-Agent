@@ -1,4 +1,5 @@
 import json
+
 import streamlit as st
 
 from crsa_agent.agent.cca import ask_cca
@@ -42,7 +43,12 @@ def collect_findings(data):
                     raw_items.append(node)
                     return
                 for k, v in node.items():
-                    if k not in ("remediation", "remediation_findings", "remediations", "pr_summary"):
+                    if k not in (
+                        "remediation",
+                        "remediation_findings",
+                        "remediations",
+                        "pr_summary",
+                    ):
                         _walk(v)
             elif isinstance(node, list):
                 for elem in node:
@@ -67,7 +73,12 @@ def collect_findings(data):
             or finding.get("rule_id")
             or ""
         )
-        line = finding.get("line_number") or finding.get("line") or finding.get("location") or ""
+        line = (
+            finding.get("line_number")
+            or finding.get("line")
+            or finding.get("location")
+            or ""
+        )
         severity = finding.get("severity") or finding.get("risk_level") or ""
         if hasattr(severity, "value"):
             severity = severity.value
@@ -103,11 +114,7 @@ def get_finding_label(finding, index):
     if isinstance(title, (dict, list)):
         title = str(title)
 
-    return (
-        f"{index + 1}. [{severity}] {title}"
-        if severity
-        else f"{index + 1}. {title}"
-    )
+    return f"{index + 1}. [{severity}] {title}" if severity else f"{index + 1}. {title}"
 
 
 def render_code_assistant(language, code, analysis):
@@ -140,15 +147,17 @@ def render_code_assistant(language, code, analysis):
 
     findings = collect_findings(analysis)
     finding_labels = [
-        get_finding_label(finding, index)
-        for index, finding in enumerate(findings)
+        get_finding_label(finding, index) for index, finding in enumerate(findings)
     ]
     options = ["All Audit Findings"] + finding_labels
 
     # --------------------------------------------------
     # Quick Prompt Suggestions Bar (Purple Theme)
     # --------------------------------------------------
-    st.markdown("<span style='font-size: 0.80rem; font-weight: 700; text-transform: uppercase; color: #6b7280;'>Suggested Prompt Starters:</span>", unsafe_allow_html=True)
+    st.markdown(
+        "<span style='font-size: 0.80rem; font-weight: 700; text-transform: uppercase; color: #6b7280;'>Suggested Prompt Starters:</span>",
+        unsafe_allow_html=True,
+    )
     q_col1, q_col2, q_col3, q_col4 = st.columns(4)
 
     prompt_to_send = None
@@ -224,7 +233,9 @@ def render_code_assistant(language, code, analysis):
             st.session_state.cca_messages = []
             st.rerun()
 
-    active_question = prompt_to_send if prompt_to_send else (question if submitted else None)
+    active_question = (
+        prompt_to_send if prompt_to_send else (question if submitted else None)
+    )
 
     # --------------------------------------------------
     # Process Question
@@ -265,8 +276,7 @@ def render_code_assistant(language, code, analysis):
 
         previous_messages = st.session_state.cca_messages[:-1]
         conversation_history = "\n".join(
-            f'{msg["role"].upper()}: {msg["content"]}'
-            for msg in previous_messages
+            f'{msg["role"].upper()}: {msg["content"]}' for msg in previous_messages
         )
 
         contextual_question = (

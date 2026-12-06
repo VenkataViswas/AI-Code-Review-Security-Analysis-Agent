@@ -1,4 +1,3 @@
-
 import ast
 import re
 import shutil
@@ -119,9 +118,7 @@ def check_java(source: str):
         return {
             "ok": not issues,
             "title": (
-                "Basic checks passed"
-                if not issues
-                else "Potential Java syntax issue"
+                "Basic checks passed" if not issues else "Potential Java syntax issue"
             ),
             "details": (
                 "javac is unavailable. Only basic delimiter checks "

@@ -1,14 +1,14 @@
-
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_groq import ChatGroq
 
-from crsa_agent.state import (AgentResult)
+from crsa_agent.state import AgentResult
 
 llm = ChatGroq(model="qwen/qwen3.8-27b")
-prompt = ChatPromptTemplate.from_messages([
-    (
-        "system",
-        """
+prompt = ChatPromptTemplate.from_messages(
+    [
+        (
+            "system",
+            """
         You are an expert Code Analysis Agent responsible for
         evaluating source code quality, maintainability, and reliability.
 
@@ -87,14 +87,11 @@ prompt = ChatPromptTemplate.from_messages([
            clearly identify it as a potential issue.
         8. Focus on actionable findings rather than stylistic preferences.
         9. Return an empty list when no actionable issues are identified.
-        """
-    ),
-    (
-        "human",
-        "Programming Language: {language}\n\n"
-        "Source Code:\n{code}"
-    ),
-])
+        """,
+        ),
+        ("human", "Programming Language: {language}\n\n" "Source Code:\n{code}"),
+    ]
+)
 
 code_analysis_chain = prompt | llm.with_structured_output(AgentResult)
 
@@ -117,10 +114,12 @@ def calculate_avg(numbers):
 """
 
     try:
-        result = code_analysis_chain.invoke({
-            "language": language,
-            "code": code,
-        })
+        result = code_analysis_chain.invoke(
+            {
+                "language": language,
+                "code": code,
+            }
+        )
 
         print("\\n=== Code Analysis Results ===\\n")
         print(result)

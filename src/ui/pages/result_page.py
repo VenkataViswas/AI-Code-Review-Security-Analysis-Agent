@@ -1,8 +1,7 @@
 import streamlit as st
 
-from ui.components.styles import load_styles
 from ui.components.results_panel import render_results_panel
-
+from ui.components.styles import load_styles
 
 load_styles()
 

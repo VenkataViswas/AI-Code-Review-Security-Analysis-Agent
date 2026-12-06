@@ -5,7 +5,6 @@ import streamlit as st
 
 from crsa_agent.initial_code_check_utils import detect_language
 
-
 # Curated benchmark presets for 1-click evaluation
 PRESET_SAMPLES = {
     "secret_python": {
@@ -15,7 +14,7 @@ PRESET_SAMPLES = {
         "code": (
             '"""Security issue: hardcoded credential."""\n\n'
             'API_TOKEN = "sk_test_EXAMPLE_DO_NOT_USE_123456"\n\n\n'
-            'def call_service(client):\n'
+            "def call_service(client):\n"
             '    return client.get("/profile", headers={"Authorization": f"Bearer {API_TOKEN}"})\n'
         ),
     },
@@ -24,18 +23,18 @@ PRESET_SAMPLES = {
         "language": "Java",
         "filename": "AccountLookup.java",
         "code": (
-            '// Security issue: SQL injection via concatenated user input.\n'
-            'import java.sql.Connection;\n'
-            'import java.sql.ResultSet;\n'
-            'import java.sql.SQLException;\n'
-            'import java.sql.Statement;\n\n'
-            'class AccountLookup {\n'
-            '    public ResultSet findAccount(Connection connection, String name) throws SQLException {\n'
-            '        Statement statement = connection.createStatement();\n'
+            "// Security issue: SQL injection via concatenated user input.\n"
+            "import java.sql.Connection;\n"
+            "import java.sql.ResultSet;\n"
+            "import java.sql.SQLException;\n"
+            "import java.sql.Statement;\n\n"
+            "class AccountLookup {\n"
+            "    public ResultSet findAccount(Connection connection, String name) throws SQLException {\n"
+            "        Statement statement = connection.createStatement();\n"
             '        String sql = "SELECT * FROM accounts WHERE name = \'" + name + "\'";\n'
-            '        return statement.executeQuery(sql);\n'
-            '    }\n'
-            '}\n'
+            "        return statement.executeQuery(sql);\n"
+            "    }\n"
+            "}\n"
         ),
     },
     "sqli_python": {
@@ -44,10 +43,10 @@ PRESET_SAMPLES = {
         "filename": "db_query.py",
         "code": (
             '"""Security issue: SQL injection via string concatenation."""\n\n'
-            'def find_account(cursor, account_name):\n'
+            "def find_account(cursor, account_name):\n"
             '    query = "SELECT * FROM accounts WHERE name = \'" + account_name + "\'"\n'
-            '    cursor.execute(query)\n'
-            '    return cursor.fetchall()\n'
+            "    cursor.execute(query)\n"
+            "    return cursor.fetchall()\n"
         ),
     },
     "syntax_error_py": {
@@ -55,10 +54,10 @@ PRESET_SAMPLES = {
         "language": "Python",
         "filename": "broken_syntax.py",
         "code": (
-            '# Intentional syntax error: missing colon and unclosed parenthesis\n'
-            'def calculate_total(items)\n'
-            '    total = sum(items\n'
-            '    return total\n'
+            "# Intentional syntax error: missing colon and unclosed parenthesis\n"
+            "def calculate_total(items)\n"
+            "    total = sum(items\n"
+            "    return total\n"
         ),
     },
     "clean_python": {
@@ -67,21 +66,21 @@ PRESET_SAMPLES = {
         "filename": "math_utils.py",
         "code": (
             '"""Mathematical utility functions with secure input validation."""\n\n'
-            'def calculate_factorial(n: int) -> int:\n'
+            "def calculate_factorial(n: int) -> int:\n"
             '    """Calculate factorial of a non-negative integer.\n\n'
-            '    Args:\n'
-            '        n: Non-negative integer value.\n\n'
-            '    Returns:\n'
-            '        Factorial of the given number.\n\n'
-            '    Raises:\n'
-            '        ValueError: If n is negative.\n'
+            "    Args:\n"
+            "        n: Non-negative integer value.\n\n"
+            "    Returns:\n"
+            "        Factorial of the given number.\n\n"
+            "    Raises:\n"
+            "        ValueError: If n is negative.\n"
             '    """\n'
-            '    if not isinstance(n, int) or n < 0:\n'
+            "    if not isinstance(n, int) or n < 0:\n"
             '        raise ValueError("Factorial is only defined for non-negative integers.")\n'
-            '    result = 1\n'
-            '    for i in range(2, n + 1):\n'
-            '        result *= i\n'
-            '    return result\n'
+            "    result = 1\n"
+            "    for i in range(2, n + 1):\n"
+            "        result *= i\n"
+            "    return result\n"
         ),
     },
 }
@@ -94,43 +93,69 @@ def clear_syntax_error():
 
 def render_input_panel():
     st.markdown("### 1. Ingestion & Benchmark Presets")
-    st.caption("Select a benchmark sample to test vulnerabilities, or upload your own source file (.py, .java).")
+    st.caption(
+        "Select a benchmark sample to test vulnerabilities, or upload your own source file (.py, .java)."
+    )
 
     # ---------------------------------------------------------
     # Quick Preset Selector Bar (Purple Theme)
     # ---------------------------------------------------------
-    p_col1, p_col2, p_col3, p_col4, p_col5, p_col6 = st.columns([1.2, 1.2, 1.2, 1.2, 1.2, 0.7])
+    p_col1, p_col2, p_col3, p_col4, p_col5, p_col6 = st.columns(
+        [1.2, 1.2, 1.2, 1.2, 1.2, 0.7]
+    )
 
     with p_col1:
-        if st.button("🔴 Secret (Py)", use_container_width=True, help="Load Python hardcoded secret benchmark"):
+        if st.button(
+            "🔴 Secret (Py)",
+            use_container_width=True,
+            help="Load Python hardcoded secret benchmark",
+        ):
             st.session_state.code_text = PRESET_SAMPLES["secret_python"]["code"]
             st.session_state.uploaded_name = PRESET_SAMPLES["secret_python"]["filename"]
             st.session_state.pop("syntax_error", None)
             st.rerun()
 
     with p_col2:
-        if st.button("🟠 SQLi (Java)", use_container_width=True, help="Load Java SQL injection benchmark"):
+        if st.button(
+            "🟠 SQLi (Java)",
+            use_container_width=True,
+            help="Load Java SQL injection benchmark",
+        ):
             st.session_state.code_text = PRESET_SAMPLES["sqli_java"]["code"]
             st.session_state.uploaded_name = PRESET_SAMPLES["sqli_java"]["filename"]
             st.session_state.pop("syntax_error", None)
             st.rerun()
 
     with p_col3:
-        if st.button("🟠 SQLi (Py)", use_container_width=True, help="Load Python SQL injection benchmark"):
+        if st.button(
+            "🟠 SQLi (Py)",
+            use_container_width=True,
+            help="Load Python SQL injection benchmark",
+        ):
             st.session_state.code_text = PRESET_SAMPLES["sqli_python"]["code"]
             st.session_state.uploaded_name = PRESET_SAMPLES["sqli_python"]["filename"]
             st.session_state.pop("syntax_error", None)
             st.rerun()
 
     with p_col4:
-        if st.button("⚠️ Syntax Err (Py)", use_container_width=True, help="Test syntax error reporting with exact line and pointer"):
+        if st.button(
+            "⚠️ Syntax Err (Py)",
+            use_container_width=True,
+            help="Test syntax error reporting with exact line and pointer",
+        ):
             st.session_state.code_text = PRESET_SAMPLES["syntax_error_py"]["code"]
-            st.session_state.uploaded_name = PRESET_SAMPLES["syntax_error_py"]["filename"]
+            st.session_state.uploaded_name = PRESET_SAMPLES["syntax_error_py"][
+                "filename"
+            ]
             st.session_state.pop("syntax_error", None)
             st.rerun()
 
     with p_col5:
-        if st.button("🟢 Clean (Py)", use_container_width=True, help="Load clean secure Python code benchmark"):
+        if st.button(
+            "🟢 Clean (Py)",
+            use_container_width=True,
+            help="Load clean secure Python code benchmark",
+        ):
             st.session_state.code_text = PRESET_SAMPLES["clean_python"]["code"]
             st.session_state.uploaded_name = PRESET_SAMPLES["clean_python"]["filename"]
             st.session_state.pop("syntax_error", None)
@@ -175,9 +200,11 @@ def render_input_panel():
         except UnicodeDecodeError:
             st.error("Failed to decode uploaded file as UTF-8 text.")
     else:
-        if "uploaded_name" in st.session_state and st.session_state.uploaded_name not in [
-            p["filename"] for p in PRESET_SAMPLES.values()
-        ]:
+        if (
+            "uploaded_name" in st.session_state
+            and st.session_state.uploaded_name
+            not in [p["filename"] for p in PRESET_SAMPLES.values()]
+        ):
             st.session_state.pop("uploaded_name", None)
             st.session_state.pop("uploaded_bytes", None)
 
@@ -188,9 +215,10 @@ def render_input_panel():
 
     # Auto-detect language from source code only; never force a default.
     language = (
-    detect_language(current_code, upload_name)
-    if current_code.strip()
-    else "Not detected")
+        detect_language(current_code, upload_name)
+        if current_code.strip()
+        else "Not detected"
+    )
 
     line_count = len(current_code.splitlines()) if current_code else 0
     char_count = len(current_code)
@@ -245,7 +273,9 @@ def render_input_panel():
         err_title = escape(str(syntax_err.get("title", "Syntax Error Detected")))
         err_msg = escape(str(syntax_err.get("message", "Syntax validation failed.")))
         err_snippet = escape(str(syntax_err.get("snippet", "")))
-        err_sugg = escape(str(syntax_err.get("suggestion", "Review your syntax before proceeding.")))
+        err_sugg = escape(
+            str(syntax_err.get("suggestion", "Review your syntax before proceeding."))
+        )
         err_line = syntax_err.get("line_number", "N/A")
 
         st.markdown(
@@ -306,7 +336,9 @@ def render_input_panel():
     # Multi-Agent Architecture Visualizer Cards (Purple Theme)
     # ---------------------------------------------------------
     st.markdown("### 🤖 Orchestrated Multi-Agent Pipeline Architecture")
-    st.caption("How your source code is routed across the 4 specialized autonomous agents:")
+    st.caption(
+        "How your source code is routed across the 4 specialized autonomous agents:"
+    )
 
     col_a, col_b, col_c, col_d = st.columns(4)
 

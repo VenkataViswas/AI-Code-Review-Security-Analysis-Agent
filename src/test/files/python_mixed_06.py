@@ -1,4 +1,5 @@
 """Mixed: unsafe file path handling and overly broad exception handling."""
+
 from pathlib import Path
 
 
